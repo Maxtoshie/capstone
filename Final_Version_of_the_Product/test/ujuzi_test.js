@@ -12,17 +12,17 @@ test("100% overlap scores >= 70 and is capped at 95", () => {
     assert.strictEqual(s, 95);
 });
 test("empty candidate skills fall to the floor and never auto-qualify", () => {
-    assert.strictEqual(C.calculateScore([], reqs), 30);
+    assert.strictEqual(C.calculateScore([], reqs), 0);
     assert.strictEqual(C.evaluateGate(C.calculateScore([], reqs), 'untested').state, 'SIM_REQUIRED');
 });
 test("empty job requirements fall to the floor", () => {
-    assert.strictEqual(C.calculateScore(reqs, []), 30);
+    assert.strictEqual(C.calculateScore(reqs, []), 0);
 });
 test("matching ignores case and stray spaces", () => {
     assert.strictEqual(C.calculateScore(["  javascript ", "GIT"], ["JavaScript", "Git"]), 95);
 });
 test("no substring false positives ('java' is not 'javascript')", () => {
-    assert.strictEqual(C.calculateScore(["java"], ["JavaScript"]), 30);
+    assert.strictEqual(C.calculateScore(["java"], ["JavaScript"]), 0);
 });
 test("boundary: exactly 70% auto-qualifies, 67% does not", () => {
     const ten = Array.from({ length: 10 }, (_, i) => "s" + i);

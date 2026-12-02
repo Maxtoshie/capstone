@@ -1,10 +1,13 @@
 {
   "name": "final_version_of_the_product",
   "version": "1.0.0",
-  "description": "This repository includes a sleek, modern, dark-themed UI matching your design requirements (frosted glass navbar, applicant/recruiter login flows).",
+  "description": "UjuziChain prototype: Ethereum credential registry and competency-screening demonstration.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:sepolia:v2": "hardhat run scripts/deployV2.js --network sepolia",
+    "test:legacy": "node test/ujuzi_test.js"
   },
   "keywords": [],
   "author": "",

@@ -2,19 +2,19 @@
 pragma solidity ^0.8.19;
 
 /**
- * UjuziChainV2: the original registry plus an optional, capped verification fee.
+ * UjuziChainV2
  *
- * Reading a credential (verifyCredential) stays free for everyone.
- * A recruiter who wants a permanent on-chain proof that they checked a credential can call
- * certifyVerification and pay a very small fee. The fee goes straight to the platform owner
- * (admin) in the same transaction, so the contract never holds ETH and has nothing to drain.
+ * Registry controls:
+ * - Platform admin approves/removes institution wallets.
+ * - Only an approved institution can issue credentials.
+ * - Every credential records its issuing institution.
+ * - Only that issuing institution can revoke its credential.
+ * - Credential identifiers are unique and cannot be overwritten.
+ * - Revocation is one-way in this registry; re-issuance requires a new ID.
  *
- * Safeguards for the payer:
- *  - The fee can never be set above MAX_FEE (a constant, so even the owner cannot raise it).
- *  - The caller passes maxFee. If the owner raised the fee after the caller looked, the call reverts.
- *  - msg.value must equal the fee exactly, so nobody overpays by mistake.
- *  - Nothing is charged for a credential that does not exist.
- *  - No approvals, allowances or deposits are used. Plain ETH sent to the contract reverts.
+ * Production note: deploy this revised source as a new contract. It does not
+ * modify the already deployed V1 address. The V1 address must not be described
+ * as having these V2/V3 protections.
  */
 contract UjuziChainV2 {
     uint256 public constant MAX_FEE = 0.0005 ether;
@@ -28,6 +28,7 @@ contract UjuziChainV2 {
         string studentId;
         string degree;
         bool isValid;
+        address issuer;
     }
 
     mapping(address => bool) public approvedInstitutions;
@@ -36,8 +37,8 @@ contract UjuziChainV2 {
 
     event InstitutionRegistered(address indexed institution);
     event InstitutionRemoved(address indexed institution);
-    event CredentialIssued(bytes32 indexed credentialId, string studentId);
-    event CredentialRevoked(bytes32 indexed credentialId);
+    event CredentialIssued(bytes32 indexed credentialId, address indexed issuer, string studentId);
+    event CredentialRevoked(bytes32 indexed credentialId, address indexed issuer);
     event VerificationCertified(bytes32 indexed credentialId, address indexed verifier, bool isValid, uint256 feePaid);
     event FeeChanged(uint256 oldFee, uint256 newFee);
     event AdminTransferStarted(address indexed current, address indexed proposed);
@@ -64,15 +65,15 @@ contract UjuziChainV2 {
         admin = msg.sender;
     }
 
-    // ---------- governance ----------
-
     function registerInstitution(address institution) external onlyAdmin {
         require(institution != address(0), "Zero address");
+        require(!approvedInstitutions[institution], "Institution already approved");
         approvedInstitutions[institution] = true;
         emit InstitutionRegistered(institution);
     }
 
     function removeInstitution(address institution) external onlyAdmin {
+        require(institution != address(0), "Zero address");
         approvedInstitutions[institution] = false;
         emit InstitutionRemoved(institution);
     }
@@ -83,7 +84,6 @@ contract UjuziChainV2 {
         verificationFee = newFee;
     }
 
-    // Two steps, so the owner (who receives the fees) cannot be set to a wrong address by mistake.
     function proposeAdmin(address newAdmin) external onlyAdmin {
         require(newAdmin != address(0), "Zero address");
         pendingAdmin = newAdmin;
@@ -97,44 +97,51 @@ contract UjuziChainV2 {
         pendingAdmin = address(0);
     }
 
-    // ---------- credentials ----------
-
     function issueCredential(bytes32 credentialId, string memory studentId, string memory degree)
-        external
-        onlyApprovedInstitution
+        external onlyApprovedInstitution
     {
+        require(credentialId != bytes32(0), "Invalid credential ID");
+        require(bytes(studentId).length > 0, "Student reference required");
+        require(bytes(degree).length > 0, "Credential title required");
         require(!exists[credentialId], "Credential already issued");
+
         exists[credentialId] = true;
-        credentials[credentialId] = Credential(studentId, degree, true);
-        emit CredentialIssued(credentialId, studentId);
+        credentials[credentialId] = Credential(studentId, degree, true, msg.sender);
+        emit CredentialIssued(credentialId, msg.sender, studentId);
     }
 
     function revokeCredential(bytes32 credentialId) external onlyApprovedInstitution {
         require(exists[credentialId], "Credential not found");
-        require(credentials[credentialId].isValid, "Already revoked");
-        credentials[credentialId].isValid = false;
-        emit CredentialRevoked(credentialId);
+        Credential storage credential = credentials[credentialId];
+        require(credential.issuer == msg.sender, "Not the credential issuer");
+        require(credential.isValid, "Already revoked");
+
+        credential.isValid = false;
+        emit CredentialRevoked(credentialId, msg.sender);
     }
 
-    // Free for everyone: a view call costs the caller no gas.
     function verifyCredential(bytes32 credentialId)
-        external
-        view
-        returns (bool, string memory, string memory)
+        external view
+        returns (bool isValid, string memory studentId, string memory degree, address issuer)
     {
-        Credential memory cred = credentials[credentialId];
-        return (cred.isValid, cred.studentId, cred.degree);
+        if (!exists[credentialId]) {
+            return (false, "", "", address(0));
+        }
+        Credential storage credential = credentials[credentialId];
+        return (credential.isValid, credential.studentId, credential.degree, credential.issuer);
     }
 
-    // ---------- optional paid proof for recruiters ----------
-
-    function certifyVerification(bytes32 credentialId, uint256 maxFee) external payable nonReentrant {
+    function certifyVerification(bytes32 credentialId, uint256 maxFee)
+        external payable nonReentrant
+    {
         uint256 fee = verificationFee;
         require(fee <= maxFee, "Fee is above your limit");
         require(msg.value == fee, "Send the exact fee");
         require(exists[credentialId], "Credential not found");
 
-        emit VerificationCertified(credentialId, msg.sender, credentials[credentialId].isValid, fee);
+        emit VerificationCertified(
+            credentialId, msg.sender, credentials[credentialId].isValid, fee
+        );
 
         if (fee > 0) {
             (bool ok, ) = payable(admin).call{value: fee}("");

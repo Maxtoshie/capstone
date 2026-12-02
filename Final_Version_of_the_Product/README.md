@@ -1,140 +1,213 @@
-# UjuziChain - Decentralized Credential & Competency Infrastructure
+# UjuziChain — Decentralized Credential and Competency Infrastructure
 
-**Live Production URL:** [https://ujuzichain.netlify.app](https://ujuzichain.netlify.app)  
-**Ethereum Sepolia Contract:** `0xA40d77d6e31F5044C7151dAd78C8bA6C3313132F`  
-**Network:** Ethereum Sepolia Testnet (EVM Paris Hardfork)
+**Capstone prototype | Ethereum Sepolia | Solidity 0.8.19 | Hardhat 2.x**
 
----
+- Live demonstration: https://ujuzichain.netlify.app
+- Repository: https://github.com/Maxtoshie/capstone
+- Existing V1 Sepolia contract: `0xA40d77d6e31F5044C7151dAd78C8bA6C3313132F`
+- Revised V2 source: `contracts/UjuziChainV2.sol`
 
-## 1. Project Overview
+> **Important deployment status:** The address above is the original V1 deployment. The revised V2 source includes issuer-specific credential ownership, but it has **not** been deployed to Sepolia by this repository revision. The frontend ABI and current configuration remain on the V1 interface; V2 frontend integration is therefore still pending. Do not assume that the live URL or V1 address has the V2 security properties. Deploy V2 to a new address, adapt and test the frontend ABI against the V2 interface, and update `frontend/js/config.js` and the report only after deployment is verified.
 
-UjuziChain is a decentralized academic credential and engineering competency infrastructure built for the East African tech ecosystem (Nairobi, Kigali, Kampala, Dar es Salaam). The platform addresses the systemic trust deficit in junior technical hiring by replacing paper credential fraud with cryptographic verification:
+## 1. What the prototype does
 
-1. **On-Chain Credential Attestation:** University degrees and certifications (e.g., African Leadership University) are immutably signed to an Ethereum Sepolia smart contract.
-2. **Self-Sovereign Identity (SSI):** Authentication uses non-custodial wallet signatures (EIP-1193 / MetaMask). No passwords, cookies, or centralized database honeypots are used.
-3. **Dual-Gate Competency Verification:** Candidates matching ≥70% of role criteria qualify for 1-click Auto Apply. Candidates scoring <70% can prove readiness via an interactive practical simulation. Failing the assessment marks the applicant ineligible, eliminating unqualified application spam.
-4. **Zero-Knowledge Privacy:** Document validation uses client-side SHA-256 hashing (`crypto.subtle`). Raw PDF bytes and personally identifiable information (PII) are never stored off-chain, supporting compliance with the Kenya Data Protection Act (2019) and GDPR.
-5. **In-Browser Document Inspector:** Recruiters can inspect authenticated degrees and credentials in an Irembo-style in-browser overlay without downloading local files.
+UjuziChain explores a workflow that combines:
+1. A blockchain registry for institution-issued credential records.
+2. Wallet-based interaction through MetaMask and ethers.js.
+3. Browser-side SHA-256 hashing of selected documents (the document is not uploaded by the hashing function).
+4. A competency-screening demonstration with a direct-application path and a simulation-required path.
+5. A recruiter-facing credential lookup and a prototype institutional-attestation request flow.
 
----
+The project is an **engineering reference prototype**, not a production credential authority, national qualifications database, or standards-compliant W3C Verifiable Credentials wallet.
 
-## 2. Technical Stack & Environment Versions
+## 2. Implemented features and limitations
 
-- **Blockchain Network:** Ethereum Sepolia Testnet
-- **Smart Contract Language:** Solidity `^0.8.19`
-- **Development & Compilation:** Hardhat `v2.28.2`
-- **Runtime Environment:** Node.js `>= v20.0.0` (ES Modules)
-- **Web3 Interface Library:** ethers.js `v6.7.0` (EIP-1193 BrowserProvider)
-- **Frontend Architecture:** Semantic HTML5, CSS3 Custom Properties (Btrust Minimalist Design System), Modular ES6 Classes
-- **Serverless Compute:** Netlify Serverless Functions (Node.js runtime)
-- **Hosting & CI/CD:** Netlify Edge (automated branch deployments from GitHub `main`)
+| Area | Current implementation | Limitation / qualification |
+|---|---|---|
+| Credential registry | Solidity contract; V1 deployed on Sepolia; revised V2 source in repository | V2 has not been deployed. V1 permits cross-institution revocation and overwrite. |
+| V2 issuer ownership | V2 source stores `issuer` per credential and checks it during revocation | Requires fresh deployment and frontend ABI integration; existing V1 state cannot be upgraded in place. |
+| Wallet login | MetaMask signature flow in browser | Client-side role/session state is not server-enforced identity or authorization. |
+| Document hashing | SHA-256 using Web Crypto API | Hashing is not zero-knowledge proof and does not itself establish issuer authenticity. |
+| Competency engine | `UjuziEngine.js` computes skill overlap and a 70% threshold | Current dashboard has a fixed 30%/70% demonstration mode. These displayed scores are not generated from candidate skill profiles. |
+| Simulation | Single-question demonstration pathway | Not a validated psychometric or occupational assessment. |
+| Attestation request | Netlify function sends email when provider configuration exists | Request persistence and cross-device workflow are not a production registrar case-management system. |
+| Verification | Read-only contract call | Depends on RPC availability and correct contract address/ABI. |
 
----
-
-## 3. Repository Structure
+## 3. Repository structure
 
 ```text
 Final_Version_of_the_Product/
 ├── contracts/
-│   └── UjuziChain.sol           # Smart contract with RBAC and credential verification
+│   ├── UjuziChain.sol
+│   └── UjuziChainV2.sol
 ├── frontend/
-│   ├── index.html               # Landing page with W3C Trust Triad & setup guide
-│   ├── login.html               # Wallet auth, registration & terms consent
-│   ├── dashboard.html           # Candidate/recruiter portal with Irembo doc viewer
-│   ├── verify-request.html      # Institution verification & attestation portal
+│   ├── index.html
+│   ├── login.html
+│   ├── dashboard.html
+│   ├── verify-request.html
 │   └── js/
-│       ├── auth.js              # Wallet connection & email dispatch logic
-│       └── services/
-│           └── UjuziEngine.js   # OOP service classes (Crypto, Scoring, Contract)
-├── netlify/
-│   └── functions/
-│       └── send-verification.js # Serverless verification email dispatch
-├── scripts/                     # Hardhat deployment scripts
+│       ├── auth.js
+│       ├── chain.js
+│       ├── config.js
+│       ├── dashboard.js
+│       └── services/UjuziEngine.js
+├── netlify/functions/send-verification.js
+├── scripts/deploy.js
+├── scripts/deployV2.js
 ├── test/
-│   └── ujuzi_test.js            # Automated unit and algorithmic test suite
-├── hardhat.config.js            # Hardhat configuration for Sepolia
-├── package.json                 # Project configuration and dependencies
-└── README.md                    # Primary project documentation
+│   ├── UjuziChainV2.test.js
+│   └── ujuzi_test.js
+├── hardhat.config.js
+├── package.json
+└── README.md
 ```
 
----
+## 4. Prerequisites
 
-## 4. Scope Alignment & Feature Validation Table
+- Node.js 20 or later (LTS recommended).
+- npm bundled with Node.js.
+- Git.
+- MetaMask browser extension for wallet interactions.
+- Sepolia test ETH from a reputable faucet for deployment and state-changing tests.
+- A Sepolia RPC endpoint and a dedicated test wallet for deployment.
 
-| Planned Feature | Intended Purpose | Current Status | Evidence / Implementation Reference |
-|---|---|---|---|
-| On-Chain Credential Registry | Prevent diploma forgery via public, immutable smart contract records. | Completed | `contracts/UjuziChain.sol`, Sepolia contract `0xA40d77d6e31F5044C7151dAd78C8bA6C3313132F`. |
-| Non-Custodial Wallet Authentication | Eliminate central database breaches and give candidates sovereign identity ownership. | Completed | `frontend/login.html`, `frontend/js/auth.js` via MetaMask EIP-1193 (secp256k1). |
-| Dual-Gate Competency Engine | Provide an objective screening threshold: ≥70% Auto Apply, <70% Practical Simulation. | Completed | `frontend/dashboard.html`, `CompetencyAlgorithm` in `frontend/js/services/UjuziEngine.js`. |
-| Zero-Knowledge Document Hashing | Secure sensitive records without storing plaintext files on servers (Kenya Data Protection Act / GDPR). | Completed | `CryptographyService.computeSHA256()` using native `window.crypto.subtle`. |
-| Irembo-Style In-Browser Doc Viewer | Allow recruiters to review verified credentials directly in the browser without downloading files. | Completed | Modal overlay in `frontend/dashboard.html` (`launchIremboViewer()`). |
-| Live East Africa Job Ingestion | Ingest developer roles across Nairobi, Kigali, Kampala, and Dar es Salaam. | Completed | Asynchronous API integration in `frontend/dashboard.html` via the Remotive public API. |
-| W3C Institutional Attestation Loop | Allow universities to receive automated verification requests and attest credentials on-chain. | Completed | `netlify/functions/send-verification.js` and `frontend/verify-request.html`. |
-| Automated Testing Suite | Validate algorithmic match calculation and competency gate transitions. | Completed | `test/ujuzi_test.js` (Node.js test suite with 3/3 passing assertions). |
+Never use a wallet containing production funds for development. Never commit `.env`, private keys, API keys, or seed phrases.
 
----
+## 5. Local installation
 
-## 5. Testing & Validation Strategies
+```bash
+git clone https://github.com/Maxtoshie/capstone.git
+cd capstone/Final_Version_of_the_Product
+npm install
+```
 
-### Strategy 1: Algorithmic Unit Testing
+Check versions:
 
-- **Target:** `CompetencyAlgorithm` skill-matching calculation and boundary handling.
-- **Execution:** Automated testing with Node.js assertions (`test/ujuzi_test.js`).
-- **Results:**
-  - A full skill match yields a score ≥70% (PASS).
-  - Empty skill profiles default to a baseline score ≤50% without auto-qualifying (PASS).
+```bash
+node --version
+npm --version
+npx hardhat --version
+```
 
-### Strategy 2: Functional Gate Testing
+## 6. Environment configuration
 
-- **Target:** Dual-gate access control across candidate states.
-- **Execution:** State evaluation tests for Auto Apply, Simulation Required, Simulation Passed, and Ineligible states.
-- **Results:**
-  - Candidates scoring ≥70% transition directly to `AUTO_APPLY`.
-  - Candidates scoring <70% require `SIM_REQUIRED`.
-  - Passing the assessment unlocks `SIM_UNLOCKED`; failing sets the state to `INELIGIBLE`.
+Create `.env` in this directory (it is ignored by Git):
 
-### Strategy 3: Multi-Environment & Browser Compatibility
+```dotenv
+ALCHEMY_API_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_API_KEY
+PRIVATE_KEY=YOUR_DEDICATED_TEST_WALLET_PRIVATE_KEY
+```
 
-- **Desktop Browsers:** Google Chrome, Mozilla Firefox, Brave (MetaMask extension integrated).
-- **Mobile Environments:** Android Chrome, Firefox Mobile (responsive viewport, zoom locked, horizontal scroll eliminated).
-- **Network Performance:** Average static asset load time <800 ms on Netlify Edge CDN.
+Use a dedicated Sepolia-only wallet. Do not put a real wallet key in source control, screenshots, reports, or shared documentation.
 
----
+## 7. Compile and test
 
-## 6. Submission Deliverables
+```bash
+npm run compile
+npm test
+```
 
-- **Technical Walkthrough Video:** [Watch the Walkthrough Video](https://drive.google.com/drive/folders/1OGWCHmBCQFR1kfvYRZJgGx97NXxcz9VD?usp=sharing)
-- **Technical Report (PDF):** [UjuziChain_Technical_Report.pdf](https://github.com/Maxtoshie/capstone/blob/main/UjuziChain_Technical_Report.pdf)
-- **Live Production URL:** [https://ujuzichain.netlify.app](https://ujuzichain.netlify.app)
-- **GitHub Repository:** [https://github.com/Maxtoshie/capstone](https://github.com/Maxtoshie/capstone)
+The V2 regression suite contains 15 focused cases covering:
+- admin-only institution registration/removal;
+- approved issuer checks;
+- credential issuer ownership;
+- cross-institution revocation rejection;
+- duplicate credential rejection;
+- zero and unknown credential identifiers;
+- revocation state and verification output;
+- fee bounds and payment behaviour;
+- two-step admin transfer.
 
----
+Run the older JavaScript competency tests separately:
 
-## 7. Local Installation & Setup
+```bash
+npm run test:legacy
+```
 
-1. **Clone the repository:**
+**Evidence discipline:** Record the actual command output and test count at the time of review. Do not copy an earlier test count into a submission if the suite has changed.
 
-   ```bash
-   git clone https://github.com/Maxtoshie/capstone.git
-   cd capstone/Final_Version_of_the_Product
-   ```
+## 8. Deploy revised V2 to Sepolia
 
-2. **Install project dependencies:**
+Deployment is a state-changing blockchain operation and consumes Sepolia test ETH. First ensure `.env` is configured and tests pass.
 
-   ```bash
-   npm install
-   ```
+```bash
+npm run deploy:sepolia:v2
+```
 
-3. **Run the automated test suite:**
+The script prints the newly deployed address. Save the deployment transaction hash, block number, deployer address, chain ID, and contract address. Verify the contract on a block explorer where possible.
 
-   ```bash
-   node test/ujuzi_test.js
-   ```
+Only after successful deployment:
+1. Update the frontend ABI and call sites for the V2 interface, including the four-value `verifyCredential` return shape and the V2 credential getter.
+2. Update `frontend/js/config.js` with the new V2 address.
+3. Test issue, verify, revoke, cross-issuer rejection, duplicate IDs, and unknown-ID handling on Sepolia.
+4. Update the report with the actual deployment evidence.
 
-4. **Serve the frontend locally:**
+The existing V1 address cannot acquire V2 code by changing the frontend configuration. Deploying V2 creates a new contract address and a new registry.
 
-   ```bash
-   npx serve frontend
-   ```
+## 9. Run the frontend locally
 
-5. Open `http://localhost:3000` in a Web3-compatible browser with MetaMask configured to Ethereum Sepolia.
+The frontend is static HTML/JavaScript. From this project directory:
+
+```bash
+npx --yes serve frontend
+```
+
+Open the local URL printed by `serve` (commonly `http://localhost:3000`). Connect MetaMask to Sepolia. Browser wallet features may not work when opening files directly with `file://`; use a local HTTP server.
+
+## 10. Transaction and reliability behaviour
+
+For production-quality operation, the client should distinguish:
+- wallet rejection;
+- transaction submitted / pending;
+- transaction mined and successful;
+- transaction reverted;
+- RPC timeout or unavailable endpoint;
+- receipt unavailable / confirmation pending.
+
+A retry must not blindly resubmit an issuance. Use the same credential ID as an idempotency key, check contract state before retrying, and rely on the contract's duplicate-ID guard. For an uncertain broadcast, first query the transaction hash and credential state. Do not display success until a successful receipt or a successful read-back confirms the expected state.
+
+The current prototype does not implement a durable queue, multi-provider failover, automated retry scheduler, or server-side transaction reconciliation. These are production recommendations, not completed features.
+
+## 11. Gas-cost model
+
+Sepolia test ETH has no ordinary market value and is intended for testing. Production transactions require real network fees.
+
+For a state-changing transaction:
+
+`Fee (ETH) = gas used × effective gas price (gwei) ÷ 1,000,000,000`
+
+`Fee (fiat) = fee (ETH) × ETH/fiat exchange rate`
+
+Credential issuance, revocation, institution administration, and optional on-chain certification are transactions. A `view` verification call does not require the caller to pay transaction gas, although an RPC provider may charge for infrastructure/API usage. Actual production costs depend on measured gas, network base fee, priority fee, chain, and ETH exchange rate. No mainnet cost measurement is claimed in this project.
+
+## 12. Security and governance boundaries
+
+- Admin approval is a governance trust root. A production deployment should use documented due diligence and preferably multi-signature administration.
+- An institution wallet can issue credentials while approved and can revoke only credentials it originally issued under revised V2.
+- Removing an institution prevents future calls that require current approval; historical credentials remain verifiable and their issuer address remains recorded.
+- Wallet signatures prove control of a wallet key, not a person's civil identity.
+- Public-chain data is persistent. Do not put names, national identifiers, or raw document hashes on-chain without a privacy and threat assessment.
+- Browser-side login, roles, matching and simulation results can be manipulated by a user. Server-side or independently verifiable enforcement is required before using these decisions for real hiring.
+- A hash is an integrity fingerprint, not a zero-knowledge proof, and does not prove that a document was issued by a legitimate institution.
+
+## 13. Troubleshooting
+
+| Symptom | Checks |
+|---|---|
+| Hardhat cannot connect to Sepolia | Check RPC URL, API quota, internet connectivity and `.env` variable names. |
+| Deployment fails | Check Sepolia ETH balance, private key formatting, compiler version and RPC status. |
+| MetaMask reports wrong network | Switch wallet to Sepolia (chain ID 11155111). |
+| Contract call reverts | Check contract address, ABI version, issuer approval, credential ID and caller wallet. |
+| Credential lookup fails | Check RPC availability, chain ID and that the address is the deployed registry. |
+| Email is not sent | Confirm the Netlify environment has the required email-provider API key and verified sender/domain. |
+| Local frontend cannot connect wallet | Serve over HTTP rather than opening the HTML file directly. |
+
+## 14. Known limitations and future work
+
+The prototype is testnet-only; its current live address points to V1; V2 requires deployment and frontend ABI/configuration alignment. The dashboard's 30%/70% scores are explicitly demonstration fixtures. The simulation is one question and is not validated. Attestation workflow persistence is limited. Browser-side access control is not a production security boundary. The three-recruiter evaluation is exploratory and cannot establish generalizable trust, efficiency, or hiring outcomes.
+
+Future work includes registrar and regulator co-design, integration with national qualification authorities, standards-based verifiable credentials, secure backend authorization, durable transaction monitoring, key recovery and rotation, multi-signature governance, privacy threat modelling, a larger evaluation, and production-network cost measurements.
+
+## 15. Academic positioning
+
+UjuziChain is proposed as a complementary verification reference design that could interoperate with national qualification and accreditation systems. It is not intended to replace KNQA, KNEC, CUE, universities, or existing national digital verification services.
